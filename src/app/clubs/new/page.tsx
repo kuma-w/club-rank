@@ -26,7 +26,7 @@ function generateInviteCode() {
 
 /**
  * 새 클럽 생성 페이지.
- * 클럽 이름, 게임 종류, 설명을 입력받아 클럽을 생성하고 생성자를 관리자로 등록한다.
+ * 클럽 이름, 게임 종류, 설명을 입력받아 클럽을 생성하고 생성자를 클럽장(owner)으로 등록한다.
  */
 export default function NewClubPage() {
   const router = useRouter();
@@ -37,7 +37,7 @@ export default function NewClubPage() {
 
   /**
    * 클럽 생성 폼 제출 핸들러.
-   * 초대 코드를 생성하고 클럽 및 관리자 멤버를 Supabase에 저장한 뒤 클럽 페이지로 이동한다.
+   * 초대 코드를 생성하고 클럽 및 클럽장 멤버를 Supabase에 저장한 뒤 클럽 페이지로 이동한다.
    * @param e - 폼 제출 이벤트
    */
   async function handleSubmit(e: React.FormEvent) {
@@ -57,12 +57,12 @@ export default function NewClubPage() {
 
     if (error) { toast.error("클럽 생성 실패"); setLoading(false); return; }
 
-    const nickname = user.user_metadata?.nickname || user.email?.split("@")[0] || "관리자";
+    const nickname = user.user_metadata?.nickname || user.email?.split("@")[0] || "클럽장";
     await supabase.from("members").insert({
       club_id: club.id,
       user_id: user.id,
       nickname,
-      role: "admin",
+      role: "owner",
       elo_rating: INITIAL_RATING,
     });
 

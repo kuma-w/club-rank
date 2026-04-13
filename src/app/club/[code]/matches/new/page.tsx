@@ -16,8 +16,18 @@ import type { Member } from "@/types";
 import { calculateMatchElo } from "@/lib/elo";
 
 /**
+ * 로컬 시간을 datetime-local input에 맞는 문자열로 변환합니다.
+ * @param date - 변환할 Date 객체
+ * @returns "YYYY-MM-DDTHH:mm:ss" 형식 문자열
+ */
+function toLocalDatetimeString(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+/**
  * 경기 기록 페이지
- * 팀 구성, 점수 입력 후 제출하면 ELO를 즉시 계산하여 DB에 반영합니다.
+ * 팀 구성, 점수, 경기 일시 입력 후 제출하면 ELO를 즉시 계산하여 DB에 반영합니다.
  */
 export default function NewMatchPage() {
   const { code } = useParams<{ code: string }>();
@@ -29,6 +39,7 @@ export default function NewMatchPage() {
   const [score1, setScore1] = useState("0");
   const [score2, setScore2] = useState("0");
   const [note, setNote] = useState("");
+  const [matchedAt, setMatchedAt] = useState(() => toLocalDatetimeString(new Date()));
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -111,6 +122,7 @@ export default function NewMatchPage() {
         team1_elo_delta: eloResult.team1Delta,
         team2_elo_delta: eloResult.team2Delta,
         note: note || null,
+        created_at: new Date(matchedAt).toISOString(),
         created_by: user.id,
       })
       .select()
@@ -280,6 +292,17 @@ export default function NewMatchPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Date & Time */}
+          <div className="space-y-2">
+            <Label className="text-muted-foreground">경기 일시</Label>
+            <Input
+              type="datetime-local"
+              step="1"
+              value={matchedAt}
+              onChange={e => setMatchedAt(e.target.value)}
+            />
+          </div>
 
           {/* Note */}
           <div className="space-y-2">

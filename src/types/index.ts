@@ -1,6 +1,7 @@
 export type GameType = 'badminton' | 'starcraft' | 'billiards' | 'tennis' | 'etc'
-export type MemberRole = 'admin' | 'participant' | 'spectator'
+export type MemberRole = 'owner' | 'staff' | 'member' | 'guest'
 export type MatchType = 'singles' | 'doubles'
+export type JoinRequestStatus = 'pending' | 'approved' | 'rejected'
 
 export interface Club {
   id: string
@@ -15,13 +16,23 @@ export interface Club {
 export interface Member {
   id: string
   club_id: string
-  user_id: string
+  user_id: string | null
   nickname: string
   role: MemberRole
   elo_rating: number
   games_played: number
   wins: number
   losses: number
+  created_at: string
+}
+
+export interface JoinRequest {
+  id: string
+  club_id: string
+  user_id: string
+  nickname: string
+  status: JoinRequestStatus
+  guest_member_id: string | null
   created_at: string
 }
 
@@ -53,4 +64,11 @@ export interface EloHistory {
 export interface MatchWithMembers extends Match {
   team1_members: Member[]
   team2_members: Member[]
+}
+
+export const ROLE_LABELS: Record<MemberRole, string> = {
+  owner: '클럽장',
+  staff: '운영진',
+  member: '모임원',
+  guest: '게스트',
 }

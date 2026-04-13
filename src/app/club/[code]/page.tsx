@@ -12,6 +12,7 @@ import { Trophy, Share2, Plus, Settings, Zap, TrendingUp, TrendingDown } from "l
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Club, Member, MatchWithMembers } from "@/types";
+import { ROLE_LABELS } from "@/types";
 
 export default function ClubPage() {
   const { code } = useParams<{ code: string }>();
@@ -96,8 +97,8 @@ export default function ClubPage() {
     billiards: "당구", tennis: "테니스", etc: "기타",
   };
 
-  const isAdmin = myMember?.role === "admin";
-  const canRecord = myMember?.role === "admin" || myMember?.role === "participant";
+  const isManager = myMember?.role === "owner" || myMember?.role === "staff";
+  const canRecord = myMember?.role === "owner" || myMember?.role === "staff" || myMember?.role === "member";
 
   return (
     <div className="min-h-screen bg-background">
@@ -119,7 +120,7 @@ export default function ClubPage() {
                 경기 기록
               </Link>
             )}
-            {isAdmin && (
+            {isManager && (
               <Link href={`/club/${code}/settings`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
                 <Settings className="h-4 w-4" />
               </Link>
@@ -162,9 +163,10 @@ export default function ClubPage() {
           {/* Ranking Tab */}
           <TabsContent value="ranking" className="space-y-2 mt-4">
             {members.map((member, idx) => (
-              <div
+              <Link
                 key={member.id}
-                className={`flex items-center gap-4 p-4 rounded-xl border transition-colors
+                href={`/club/${code}/members/${member.id}`}
+                className={`flex items-center gap-4 p-4 rounded-xl border transition-colors cursor-pointer
                   ${myMember?.id === member.id ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:border-border/80"}`}
               >
                 {/* Rank */}
@@ -182,7 +184,9 @@ export default function ClubPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold truncate">{member.nickname}</span>
-                    {member.role === "admin" && <Badge variant="outline" className="text-xs">관리자</Badge>}
+                    {member.role === "owner" && <Badge variant="outline" className="text-xs">클럽장</Badge>}
+                    {member.role === "staff" && <Badge variant="outline" className="text-xs">운영진</Badge>}
+                    {member.role === "guest" && <Badge variant="secondary" className="text-xs text-muted-foreground">게스트</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">{member.games_played}경기</div>
                 </div>
@@ -196,12 +200,12 @@ export default function ClubPage() {
                     <span className="lose-color">{member.losses}L</span>
                   </div>
                 </div>
-              </div>
+              </Link>
             ))}
           </TabsContent>
 
           {/* Matches Tab */}
-          <TabsContent value="matches" className="space-y-2 mt-4">
+          <TabsContent value="matches" className="space-y-3 mt-4">
             {matches.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <p>경기 기록이 없습니다</p>
@@ -209,17 +213,40 @@ export default function ClubPage() {
             ) : (
               matches.map(match => {
                 const team1Won = match.score1 > match.score2;
-                const team2Won = match.score2 > match.score1;
+                const myTeamIsTeam1 = myMember && match.team1_member_ids.includes(myMember.id);
+                const myTeamIsTeam2 = myMember && match.team2_member_ids.includes(myMember.id);
+                const iWon = (myTeamIsTeam1 && team1Won) || (myTeamIsTeam2 && !team1Won);
+                const iLost = (myTeamIsTeam1 && !team1Won) || (myTeamIsTeam2 && team1Won);
+                const borderColor = iWon ? "border-l-green-500" : iLost ? "border-l-red-500" : "border-l-border";
                 return (
-                  <div key={match.id} className="bg-card border border-border rounded-xl p-4">
+                  <div key={match.id} className={`rounded-xl border border-border border-l-2 ${borderColor} bg-card p-4 space-y-3`}>
+                    {/* Date & ELO */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(match.created_at).toLocaleString("ko-KR", {
+                          year: "numeric", month: "2-digit", day: "2-digit",
+                          hour: "2-digit", minute: "2-digit", second: "2-digit",
+                          hour12: false,
+                        })}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {iWon && <span className="text-xs font-bold win-color">승</span>}
+                        {iLost && <span className="text-xs font-bold lose-color">패</span>}
+                      </div>
+                    </div>
+
+                    {/* Teams & Score */}
                     <div className="flex items-center gap-3">
                       {/* Team 1 */}
-                      <div className={`flex-1 text-right space-y-1 ${team1Won ? "" : "opacity-60"}`}>
+                      <div className={`flex-1 space-y-0.5 ${team1Won ? "" : "opacity-60"}`}>
+                        <div className="text-xs text-muted-foreground mb-1">팀 1</div>
                         {match.team1_members.map(m => (
-                          <div key={m.id} className="text-sm font-medium">{m.nickname}</div>
+                          <div key={m.id} className={`text-sm font-medium ${myMember?.id === m.id ? "text-primary" : ""}`}>
+                            {m.nickname}
+                          </div>
                         ))}
                         {match.team1_elo_delta !== 0 && (
-                          <div className={`text-xs flex items-center justify-end gap-0.5 ${match.team1_elo_delta > 0 ? "win-color" : "lose-color"}`}>
+                          <div className={`text-xs flex items-center gap-0.5 ${match.team1_elo_delta > 0 ? "win-color" : "lose-color"}`}>
                             {match.team1_elo_delta > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                             {match.team1_elo_delta > 0 ? "+" : ""}{match.team1_elo_delta}
                           </div>
@@ -227,31 +254,34 @@ export default function ClubPage() {
                       </div>
 
                       {/* Score */}
-                      <div className="text-center px-2">
-                        <div className="flex items-center gap-2 text-xl font-bold">
+                      <div className="text-center px-2 shrink-0">
+                        <div className="flex items-center gap-1.5 text-lg font-bold">
                           <span className={team1Won ? "" : "text-muted-foreground"}>{match.score1}</span>
                           <span className="text-muted-foreground text-sm">:</span>
-                          <span className={team2Won ? "" : "text-muted-foreground"}>{match.score2}</span>
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {new Date(match.created_at).toLocaleDateString("ko-KR", { month: "short", day: "numeric" })}
+                          <span className={team1Won ? "text-muted-foreground" : ""}>{match.score2}</span>
                         </div>
                       </div>
 
                       {/* Team 2 */}
-                      <div className={`flex-1 space-y-1 ${team2Won ? "" : "opacity-60"}`}>
+                      <div className={`flex-1 text-right space-y-0.5 ${team1Won ? "opacity-60" : ""}`}>
+                        <div className="text-xs text-muted-foreground mb-1 text-right">팀 2</div>
                         {match.team2_members.map(m => (
-                          <div key={m.id} className="text-sm font-medium">{m.nickname}</div>
+                          <div key={m.id} className={`text-sm font-medium ${myMember?.id === m.id ? "text-primary" : ""}`}>
+                            {m.nickname}
+                          </div>
                         ))}
                         {match.team2_elo_delta !== 0 && (
-                          <div className={`text-xs flex items-center gap-0.5 ${match.team2_elo_delta > 0 ? "win-color" : "lose-color"}`}>
+                          <div className={`text-xs flex items-center justify-end gap-0.5 ${match.team2_elo_delta > 0 ? "win-color" : "lose-color"}`}>
                             {match.team2_elo_delta > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                             {match.team2_elo_delta > 0 ? "+" : ""}{match.team2_elo_delta}
                           </div>
                         )}
                       </div>
                     </div>
-                    {match.note && <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-border">{match.note}</p>}
+
+                    {match.note && (
+                      <p className="text-xs text-muted-foreground pt-2 border-t border-border">{match.note}</p>
+                    )}
                   </div>
                 );
               })

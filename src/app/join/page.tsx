@@ -12,13 +12,22 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { INITIAL_RATING } from "@/lib/elo";
 
+/**
+ * 클럽 가입 요청 페이지.
+ * 초대 코드 8자리를 입력해 클럽장·운영진에게 가입 요청을 보낸다.
+ * 승인 후 모임원으로 등록된다.
+ */
 export default function JoinPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
 
+  /**
+   * 가입 요청 폼 제출 핸들러.
+   * 초대 코드로 클럽을 찾아 join_requests 테이블에 pending 상태로 요청을 저장한다.
+   * @param e - 폼 제출 이벤트
+   */
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -34,6 +43,7 @@ export default function JoinPage() {
 
     if (!club) { toast.error("유효하지 않은 초대 코드입니다"); setLoading(false); return; }
 
+    // 이미 멤버인지 확인
     const { data: existing } = await supabase
       .from("members")
       .select()
@@ -47,17 +57,33 @@ export default function JoinPage() {
       return;
     }
 
+    // 이미 대기 중인 요청이 있는지 확인
+    const { data: pendingRequest } = await supabase
+      .from("join_requests")
+      .select()
+      .eq("club_id", club.id)
+      .eq("user_id", user.id)
+      .eq("status", "pending")
+      .single();
+
+    if (pendingRequest) {
+      toast.info("이미 가입 요청이 접수되어 있습니다. 승인을 기다려주세요.");
+      setLoading(false);
+      return;
+    }
+
     const nickname = user.user_metadata?.nickname || user.email?.split("@")[0] || "멤버";
-    await supabase.from("members").insert({
+    const { error } = await supabase.from("join_requests").insert({
       club_id: club.id,
       user_id: user.id,
       nickname,
-      role: "spectator",
-      elo_rating: INITIAL_RATING,
+      status: "pending",
     });
 
-    toast.success(`${club.name}에 참가했습니다!`);
-    router.push(`/club/${club.invite_code}`);
+    if (error) { toast.error("가입 요청 실패"); setLoading(false); return; }
+
+    toast.success(`${club.name}에 가입 요청을 보냈습니다. 클럽장·운영진의 승인을 기다려주세요.`);
+    router.push("/dashboard");
   }
 
   return (
@@ -68,8 +94,8 @@ export default function JoinPage() {
         </Link>
         <Card>
           <CardHeader>
-            <CardTitle>클럽 참가</CardTitle>
-            <CardDescription>초대 코드 8자리를 입력하세요</CardDescription>
+            <CardTitle>클럽 가입 요청</CardTitle>
+            <CardDescription>초대 코드 8자리를 입력하면 클럽장·운영진에게 요청이 전달됩니다</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleJoin} className="space-y-4">
@@ -85,7 +111,7 @@ export default function JoinPage() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={loading || code.length < 8}>
-                {loading ? "참가 중..." : "참가하기"}
+                {loading ? "요청 중..." : "가입 요청 보내기"}
               </Button>
             </form>
           </CardContent>

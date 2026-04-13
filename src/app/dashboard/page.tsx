@@ -12,6 +12,7 @@ import { Trophy, Plus, LogOut, Users } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Club, Member } from "@/types";
+import { ROLE_LABELS } from "@/types";
 
 interface ClubWithMember extends Club {
   member: Member;
@@ -70,12 +71,6 @@ export default function DashboardPage() {
     billiards: "당구",
     tennis: "테니스",
     etc: "기타",
-  };
-
-  const ROLE_LABELS: Record<string, string> = {
-    admin: "관리자",
-    participant: "참여자",
-    spectator: "관전자",
   };
 
   return (

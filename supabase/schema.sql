@@ -1,9 +1,6 @@
--- Enable UUID extension
-create extension if not exists "uuid-ossp";
-
 -- Clubs table
 create table clubs (
-  id uuid default uuid_generate_v4() primary key,
+  id uuid default gen_random_uuid() primary key,
   name text not null,
   game_type text not null default 'badminton',
   invite_code text unique not null,
@@ -14,7 +11,7 @@ create table clubs (
 
 -- Members table
 create table members (
-  id uuid default uuid_generate_v4() primary key,
+  id uuid default gen_random_uuid() primary key,
   club_id uuid references clubs(id) on delete cascade,
   user_id uuid references auth.users(id) on delete cascade,
   nickname text not null,
@@ -29,7 +26,7 @@ create table members (
 
 -- Matches table
 create table matches (
-  id uuid default uuid_generate_v4() primary key,
+  id uuid default gen_random_uuid() primary key,
   club_id uuid references clubs(id) on delete cascade,
   match_type text not null default 'doubles' check (match_type in ('singles', 'doubles')),
   team1_member_ids uuid[] not null,
@@ -45,7 +42,7 @@ create table matches (
 
 -- ELO history table
 create table elo_history (
-  id uuid default uuid_generate_v4() primary key,
+  id uuid default gen_random_uuid() primary key,
   member_id uuid references members(id) on delete cascade,
   match_id uuid references matches(id) on delete cascade,
   rating_before integer not null,
